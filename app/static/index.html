@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Embr × Foundry — Multi-service demo</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body { font-family: ui-sans-serif, system-ui, sans-serif; max-width: 760px; margin: 24px auto; padding: 0 16px; }
+    h1 { font-size: 1.2rem; }
+    textarea, button { font: inherit; padding: 6px 10px; border-radius: 6px; border: 1px solid #888; background: transparent; color: inherit; }
+    textarea { width: 100%; min-height: 120px; box-sizing: border-box; resize: vertical; }
+    button { cursor: pointer; }
+    pre { background: rgba(127,127,127,0.12); padding: 10px; border-radius: 6px; white-space: pre-wrap; word-break: break-word; }
+    .stat { font-size: 0.85rem; opacity: 0.8; }
+    code { background: rgba(127,127,127,0.15); padding: 1px 5px; border-radius: 3px; }
+    .err { color: #d44; }
+    .topology { font-size: 0.8rem; opacity: 0.8; border: 1px dashed #888; padding: 8px 12px; border-radius: 6px; margin: 12px 0; }
+  </style>
+</head>
+<body>
+  <h1>Multi-service demo · Embr × Foundry</h1>
+
+  <div class="topology">
+    <strong>Topology:</strong> browser → <code>frontend</code> (Node, this app)
+    → <code>api</code> (Python, separate Embr deployment) → Foundry.
+    Frontend authenticates to API with a shared <code>X-Service-Token</code> header
+    because Embr has no private inter-service networking yet.
+  </div>
+
+  <p>Paste any text and click summarize. The frontend calls the backend's <code>/api/summarize</code> over public ingress.</p>
+
+  <textarea id="text" placeholder="Paste a paragraph..."></textarea>
+  <div style="margin-top: 8px;">
+    <button id="go">Summarize</button>
+    <button id="stats">Refresh stats</button>
+  </div>
+
+  <h3>Result</h3>
+  <pre id="result">…</pre>
+  <h3>Stats (from API → Valkey)</h3>
+  <pre id="statsout">…</pre>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    async function call(path, init) {
+      const r = await fetch(path, init);
+      return { status: r.status, body: await r.json() };
+    }
+    $('go').addEventListener('click', async () => {
+      const text = $('text').value.trim();
+      if (!text) return;
+      $('result').textContent = 'Calling API...';
+      const t0 = performance.now();
+      try {
+        const { status, body } = await call('/api/summarize', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ text }),
+        });
+        const elapsed = Math.round(performance.now() - t0);
+        $('result').textContent = `[${status} · ${elapsed}ms client / ${body.frontend_round_trip_ms}ms frontend→api / ${body.duration_ms}ms api→foundry]\n\n${body.summary || JSON.stringify(body, null, 2)}`;
+      } catch (e) {
+        $('result').textContent = String(e);
+      }
+    });
+    $('stats').addEventListener('click', async () => {
+      try {
+        const { body } = await call('/api/stats');
+        $('statsout').textContent = JSON.stringify(body, null, 2);
+      } catch (e) {
+        $('statsout').textContent = String(e);
+      }
+    });
+    $('stats').click();
+  </script>
+</body>
+</html>

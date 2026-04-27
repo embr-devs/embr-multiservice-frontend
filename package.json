@@ -1,0 +1,13 @@
+{
+  "name": "embr-multiservice-frontend",
+  "version": "0.1.0",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node app/server.js"
+  },
+  "dependencies": {
+    "express": "^5.0.0",
+    "dotenv": "^16.4.5"
+  }
+}
